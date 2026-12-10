@@ -4,12 +4,13 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { storageKey } from "@/lib/persist";
 import { newId } from "@/lib/random";
+import type { Champion } from "@/lib/types";
 import { createRun, type NuzlockeRules, type NuzlockeRun } from "./logic";
 
 interface NuzlockeState {
   runs: NuzlockeRun[];
   activeRunId: string | null;
-  createRun: (name: string, rules: NuzlockeRules, excluded?: number[]) => void;
+  createRun: (name: string, rules: NuzlockeRules, champions: Champion[]) => void;
   selectRun: (id: string) => void;
   deleteRun: (id: string) => void;
   updateRun: (id: string, change: (run: NuzlockeRun) => NuzlockeRun) => void;
@@ -21,9 +22,9 @@ export const useNuzlocke = create<NuzlockeState>()(
     (set) => ({
       runs: [],
       activeRunId: null,
-      createRun: (name, rules, excluded) =>
+      createRun: (name, rules, champions) =>
         set((s) => {
-          const run = createRun({ id: newId(), name, rules, now: Date.now(), excluded });
+          const run = createRun({ id: newId(), name, rules, now: Date.now(), champions, rng: Math.random });
           return { runs: [run, ...s.runs], activeRunId: run.id };
         }),
       selectRun: (id) => set({ activeRunId: id }),
@@ -44,11 +45,16 @@ export const useNuzlocke = create<NuzlockeState>()(
         return added;
       },
     }),
-    { name: storageKey("nuzlocke"), version: 1 },
+    {
+      name: storageKey("nuzlocke"),
+      // v2 = capture rules. Runs from the earlier draw-only version are not compatible.
+      version: 2,
+      migrate: () => ({ runs: [], activeRunId: null }),
+    },
   ),
 );
 
 function isRun(value: unknown): value is NuzlockeRun {
   const r = value as NuzlockeRun;
-  return !!r && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.games) && !!r.rules && Array.isArray(r.activeLanes);
+  return !!r && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.members) && Array.isArray(r.games) && !!r.rules && (r.phase === "starter" || r.phase === "playing");
 }

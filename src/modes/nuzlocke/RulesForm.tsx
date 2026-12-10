@@ -2,33 +2,31 @@
 
 import { useState } from "react";
 import { Button, Segmented, Stepper, Toggle } from "@/components/ui";
-import type { NuzlockeRules } from "./logic";
+import { DEFAULT_RULES, type NuzlockeRules } from "./logic";
+
+const off = (v: number) => (v === 0 ? "Désactivé" : String(v));
 
 export function RulesForm({
   initialName,
   initialRules,
   submitLabel,
-  showCarryOver,
   onSubmit,
 }: {
   initialName: string;
   initialRules: NuzlockeRules;
   submitLabel: string;
-  /** Offer to copy the excluded champions of the current run. */
-  showCarryOver?: boolean;
-  onSubmit: (name: string, rules: NuzlockeRules, carryOver: boolean) => void;
+  onSubmit: (name: string, rules: NuzlockeRules) => void;
 }) {
   const [name, setName] = useState(initialName);
   const [rules, setRules] = useState(initialRules);
-  const [carryOver, setCarryOver] = useState(true);
   const patch = (p: Partial<NuzlockeRules>) => setRules((r) => ({ ...r, ...p }));
 
   return (
     <form
-      className="space-y-5"
+      className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(name.trim() || initialName, rules, carryOver);
+        onSubmit(name.trim() || initialName, rules);
       }}
     >
       <label className="block">
@@ -42,54 +40,60 @@ export function RulesForm({
       </label>
 
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-sm text-mute">Règles</legend>
-        <Stepper label="Vies par champion" value={rules.lives} min={1} max={5} onChange={(lives) => patch({ lives })} />
-        <Stepper label="Rerolls au départ" value={rules.startingRerolls} min={0} max={10} onChange={(startingRerolls) => patch({ startingRerolls })} />
+        <legend className="mb-1 font-semibold text-gold">Captures</legend>
+        <Stepper label="Parties de placement (capture à chaque partie)" value={rules.placementGames} min={0} max={10} onChange={(placementGames) => patch({ placementGames })} />
+        <Toggle label="La 1re partie est déjà une capture" checked={rules.captureFirstGame} onChange={(captureFirstGame) => patch({ captureFirstGame })} />
         <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-          <span className="text-sm text-ink">+1 reroll toutes les</span>
+          <span className="text-sm text-ink">Ensuite, une capture tous les</span>
           <Segmented
-            label="Reroll gagné toutes les N victoires"
-            value={rules.rerollEveryWins}
-            onChange={(rerollEveryWins) => patch({ rerollEveryWins })}
+            label="Déclencheur des captures après les placements"
+            value={rules.captureTrigger}
+            onChange={(captureTrigger) => patch({ captureTrigger })}
             options={[
-              { value: 0, label: "Jamais" },
-              { value: 3, label: "3 V" },
-              { value: 5, label: "5 V" },
-              { value: 10, label: "10 V" },
+              { value: "lp", label: "X LP gagnés" },
+              { value: "wins", label: "X victoires" },
             ]}
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-          <span className="text-sm text-ink">Tirage</span>
-          <Segmented
-            label="Mode de tirage"
-            value={rules.rollMode}
-            onChange={(rollMode) => patch({ rollMode })}
-            options={[
-              { value: "champion", label: "Champion" },
-              { value: "lane", label: "Rôle puis champion" },
-            ]}
-          />
-        </div>
-        <Toggle
-          label="Rotation équitable"
-          hint="Le tirage favorise les champions les moins joués : tout le monde y passe."
-          checked={rules.fairRotation}
-          onChange={(fairRotation) => patch({ fairRotation })}
-        />
-        {showCarryOver && (
-          <Toggle
-            label="Reprendre les champions exclus"
-            hint="Pratique si tu as exclu ceux que tu ne possèdes pas."
-            checked={carryOver}
-            onChange={setCarryOver}
-          />
+        {rules.captureTrigger === "lp" ? (
+          <Stepper label="LP par capture" value={rules.lpPerCapture} min={25} max={300} onChange={(lpPerCapture) => patch({ lpPerCapture })} format={(v) => `${v} LP`} />
+        ) : (
+          <Stepper label="Victoires par capture" value={rules.winsPerCapture} min={1} max={10} onChange={(winsPerCapture) => patch({ winsPerCapture })} />
         )}
+        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+          <span className="text-sm text-ink">Roue de capture</span>
+          <Segmented
+            label="Chances sur la roue de capture"
+            value={rules.captureWeighting}
+            onChange={(captureWeighting) => patch({ captureWeighting })}
+            options={[
+              { value: "kills", label: "Selon les kills" },
+              { value: "uniform", label: "Égales" },
+            ]}
+          />
+        </div>
       </fieldset>
 
-      <Button type="submit" variant="primary" size="lg" className="w-full">
-        {submitLabel}
-      </Button>
+      <fieldset className="space-y-1">
+        <legend className="mb-1 font-semibold text-gold">Équipe</legend>
+        <Stepper label="Places dans l'équipe" value={rules.teamSize} min={1} max={10} onChange={(teamSize) => patch({ teamSize })} />
+        <Stepper label="Obéissance : parties d'affilée max" value={rules.obedienceLimit} min={0} max={10} onChange={(obedienceLimit) => patch({ obedienceLimit })} format={off} />
+        <Stepper label="Mécontent après X parties sur le banc" value={rules.neglectWarning} min={0} max={20} onChange={(neglectWarning) => patch({ neglectWarning })} format={off} />
+        <Stepper label="Part après X parties sur le banc" value={rules.neglectLeave} min={0} max={30} onChange={(neglectLeave) => patch({ neglectLeave })} format={off} />
+      </fieldset>
+
+      <fieldset className="space-y-1">
+        <legend className="mb-1 font-semibold text-gold">Starter</legend>
+        <Stepper label="Starters proposés" value={rules.starterChoices} min={1} max={6} onChange={(starterChoices) => patch({ starterChoices })} />
+        <Stepper label="Relances du starter" value={rules.starterRerolls} min={0} max={5} onChange={(starterRerolls) => patch({ starterRerolls })} />
+      </fieldset>
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" size="lg" className="flex-1">
+          {submitLabel}
+        </Button>
+        <Button onClick={() => setRules(DEFAULT_RULES)}>Règles par défaut</Button>
+      </div>
     </form>
   );
 }

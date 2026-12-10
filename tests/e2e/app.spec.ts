@@ -18,49 +18,71 @@ test("home lists the five modes and the Riot notice @mobile", async ({ page }) =
   await page.screenshot({ path: `test-results/home-${test.info().project.name}.png`, fullPage: true });
 });
 
-test("nuzlocke: a loss kills the champion, undo brings it back, state survives a reload @mobile", async ({ page }) => {
+test("nuzlocke: starter, capture with the wheel, death, undo and reload @mobile", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/nuzlocke");
+  await page.getByRole("button", { name: "Choisir mon starter" }).click();
+
+  const offers = page.getByRole("region", { name: "Choix du starter" }).getByRole("listitem");
+  await expect(offers).toHaveCount(3);
+  await page.screenshot({ path: `test-results/nuzlocke-starter-${test.info().project.name}.png`, fullPage: true });
+  await offers.first().getByRole("button").click();
+  await page.getByRole("textbox", { name: "Surnom" }).fill("Mignon");
   await page.getByRole("button", { name: "Commencer la run" }).click();
-  await page.getByRole("button", { name: "Tirer un champion" }).click();
-  const name = await page.getByRole("heading", { level: 2 }).first().textContent();
-  expect(name).toBeTruthy();
-  await page.screenshot({ path: `test-results/nuzlocke-draw-${test.info().project.name}.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Défaite" }).click();
-  await expect(page.getByText("172/173")).toBeVisible();
-  await page.getByRole("radio", { name: "Cimetière (1)" }).click();
-  await expect(page.getByRole("button", { name: new RegExp(name!) })).toBeVisible();
+  const panel = page.getByRole("region", { name: "Prochaine partie" });
+  await expect(panel.getByText("Round de capture")).toBeVisible();
+  await expect(panel.getByText("Placement 1 / 5")).toBeVisible();
+  await panel.getByRole("button", { name: "Victoire" }).click();
 
-  await page.getByRole("button", { name: "Annuler cette partie" }).click();
-  await expect(page.getByText("173/173")).toBeVisible();
-  await expect(page.getByRole("heading", { name: name!, level: 2 })).toBeVisible();
+  const capture = page.getByRole("dialog", { name: "Round de capture" });
+  for (const name of ["Ahri", "Vayne"]) {
+    await capture.getByRole("searchbox", { name: "Chercher un champion adverse" }).fill(name);
+    await capture.getByRole("list", { name: "Résultats" }).getByRole("button", { name: new RegExp(name) }).first().click();
+  }
+  await capture.getByRole("button", { name: "Un kill de plus sur Ahri" }).click();
+  await expect(capture.getByRole("list", { name: "Chances de capture" })).toBeVisible();
+  await page.screenshot({ path: `test-results/nuzlocke-kills-${test.info().project.name}.png` });
+  await capture.getByRole("button", { name: "Lancer la roue" }).click();
+  await expect(capture.getByText("Capturé !")).toBeVisible({ timeout: 10_000 });
+  await capture.getByRole("button", { name: "Valider la capture" }).click();
 
-  await page.getByRole("button", { name: "Victoire" }).click();
+  await expect(page.getByRole("heading", { name: /Équipe/ })).toContainText("2/6");
+  await expect(page.getByText(/a été capturé !/)).toBeVisible();
+  await expect(panel.getByText("Placement 2 / 5")).toBeVisible();
+
+  const picks = panel.getByRole("radiogroup", { name: "Champion joué" }).getByRole("radio");
+  await picks.filter({ hasNotText: "Mignon" }).click();
+  await panel.getByRole("button", { name: "Défaite" }).click();
+  await expect(page.getByRole("radio", { name: "Cimetière (1)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Équipe/ })).toContainText("1/6");
+  await page.screenshot({ path: `test-results/nuzlocke-run-${test.info().project.name}.png`, fullPage: true });
+
+  await panel.getByRole("button", { name: "Annuler cette partie" }).click();
+  await expect(page.getByRole("radio", { name: "Cimetière (0)" })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("1 · 0")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Équipe/ })).toContainText("2/6");
 });
 
-test("nuzlocke: lanes, exclusions and champion sheet", async ({ page }) => {
+test("nuzlocke: a void game changes nothing, and a lost capture round captures no one", async ({ page }) => {
   await page.goto("/nuzlocke");
+  await page.getByRole("button", { name: "Choisir mon starter" }).click();
+  await page.getByRole("region", { name: "Choix du starter" }).getByRole("listitem").first().getByRole("button").click();
   await page.getByRole("button", { name: "Commencer la run" }).click();
-  for (const lane of ["Top", "Jungle", "Bot", "Support"]) await page.getByRole("button", { name: lane, exact: true }).click();
-  await expect(page.getByText(/en lice/)).toContainText("en lice");
 
-  await page.getByRole("button", { name: /^Ahri,/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Ahri" });
+  await page.getByRole("region", { name: "Équipe" }).getByRole("button").first().click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "Renommer · build · rôle" });
   await expect(sheet.getByText("Orbe d'illusion", { exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Exclure de la run" }).click();
-  await expect(sheet.getByRole("button", { name: "Remettre dans la run" })).toBeVisible();
-  await page.screenshot({ path: "test-results/nuzlocke-sheet.png" });
   await sheet.getByRole("button", { name: "Fermer" }).click();
-  await page.getByRole("radio", { name: "Exclus" }).click();
-  await expect(page.getByRole("button", { name: /^Ahri, exclu/ })).toBeVisible();
 
-  for (let i = 0; i < 5; i++) {
-    await page.getByRole("button", { name: "Tirer un champion" }).click();
-    await expect(page.getByRole("heading", { name: "Ahri", level: 2 })).toHaveCount(0);
-    await page.getByRole("button", { name: "Victoire" }).click();
-  }
+  const panel = page.getByRole("region", { name: "Prochaine partie" });
+  await panel.getByRole("button", { name: "Partie à vide" }).click();
+  await expect(page.getByText("Partie à vide, elle ne compte pas", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Placement 1 / 5")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Défaite" }).click();
+  await expect(page.getByText("Plus aucun champion debout")).toBeVisible();
+  await expect(page.getByText("Round de capture sans capture")).toBeVisible();
 });
 
 test("ultimate bravery: full loadout, partial reroll and share link @mobile", async ({ page }) => {

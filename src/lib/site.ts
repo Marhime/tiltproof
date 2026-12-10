@@ -13,8 +13,8 @@ export const MODES: ModeInfo[] = [
   {
     slug: "nuzlocke",
     name: "Nuzlocke",
-    short: "Chaque défaite tue ton champion.",
-    pitch: "Tire un champion au hasard, joue-le. Si tu perds, il est mort pour toute la run. Jusqu'où tiendras-tu ?",
+    short: "Capture tes champions. Une seule vie.",
+    pitch: "Un starter, une vie par champion. Gagne les rounds de capture pour recruter ceux que tu as tués, gère ton équipe de six et grimpe le plus haut possible.",
   },
   {
     slug: "ultimate-bravery",

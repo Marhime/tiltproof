@@ -2,6 +2,10 @@
 
 Modes de jeu et défis aléatoires pour League of Legends : **Nuzlocke**, **Ultimate Bravery**, **Gauntlet**, **Défis aléatoires** (avec carte bingo) et **Roulette entre potes**.
 
+### Le Nuzlocke
+
+Façon Pokémon, d'après le concept NuzLoL de Splinter (règles de la V1) : un starter à choisir parmi trois, une seule vie par champion, des rounds de capture (chaque placement, puis tous les 100 LP ou toutes les N victoires) où une roue pondérée par tes kills désigne le champion capturé, une équipe de six et un PC, l'obéissance (trop de parties d'affilée avec le même champion), la négligence (un champion oublié sur le banc finit par partir) et les parties à vide en cas de ban. Toutes ces valeurs sont réglables.
+
 Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · Zustand · Vitest · Playwright.
 
 ## Démarrer
